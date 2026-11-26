@@ -37,42 +37,55 @@ log = logging.getLogger("ecocoleta.mqtt")
 class ProtocolError(ValueError):
     pass
 
-
+# Divide o payload para retornar em um dicionário chave-valor
 def parse_payload(payload):
     if isinstance(payload, (bytes, bytearray)):
         payload = payload.decode("ascii", errors="replace")
     fields = {}
+
+    # Percorremos todo o payload e dividimos pelo ;
     for part in payload.strip().split(";"):
         if not part:
             continue
-        key, sep, value = part.partition("=")
-        if not sep or not key:
+        key, sep, value = part.partition("=") # Dividimos em 3 partes -> 'k' '=' e '12eadnaowu21' por exemplo
+        if not sep or not key:#                                         key  sep       value
             raise ProtocolError(f"campo malformado: {part!r}")
+
+        # dicionario fields[k] = '12eadnaowu21'
         fields[key.strip()] = value.strip()
+
+    # Depois de percorrer tudo, retorna a lista completa
     return fields
 
-
+# Fazer um payload
 def format_payload(fields):
     return ";".join(f"{key}={value}" for key, value in fields.items())
 
 
 def parse_topic(topic):
-    """Retorna (code, tipo) para '{prefixo}/{code}/up/{tipo}'."""
-    prefix = settings.MQTT_TOPIC_PREFIX.rstrip("/") + "/"
+    #Retorna (code, tipo) para '{prefixo}/{code}/up/{tipo}'
+    prefix = settings.MQTT_TOPIC_PREFIX + "/"
+
     if not topic.startswith(prefix):
         raise ProtocolError(f"tópico fora do prefixo: {topic}")
+
+    # topic = "ecocoleta-luizh-x7k2/lixeiras/7/up/inicio" -> depois do corte, sobra "7/up/inicio"
     parts = topic[len(prefix):].split("/")
+
     if len(parts) != 3 or parts[1] != "up":
         raise ProtocolError(f"tópico inesperado: {topic}")
+    
     return parts[0], parts[2]
 
 
+# Define o tópico de resposta
 def response_topic(code):
-    return f"{settings.MQTT_TOPIC_PREFIX.rstrip('/')}/{code}/down/resp"
+    return f"{settings.MQTT_TOPIC_PREFIX}/{code}/down/resp"
 
 
+# Se inscreve no tópico que o arduino vai publicar
 def subscription_topic():
-    return f"{settings.MQTT_TOPIC_PREFIX.rstrip('/')}/+/up/+"
+    return f"{settings.MQTT_TOPIC_PREFIX}/+/up/+"
 
 
 def _int(fields, key, required=True):
@@ -106,14 +119,19 @@ def handle_message(topic, payload):
     Processa uma mensagem recebida do Arduino. Retorna a resposta a publicar (ou None).
     Mensagens de lixeira desconhecida, chave errada ou malformadas são descartadas com log.
     """
+
+    # Tenta separar a mensagem do payload e o tópico, se dá errado, retorna um erro
     try:
         code, kind = parse_topic(topic)
         fields = parse_payload(payload)
         bin_ = services.authenticate_bin(code, fields.get("k"))
         boot = fields.get("b") or ""
         seq = _int(fields, "e")
+
+        # Se não tem o boot, retorna cambo ausente
         if not boot:
             raise ProtocolError("campo b ausente")
+        
     except (ProtocolError, services.DeviceAuthError) as exc:
         log.warning("Mensagem descartada (%s): %s", topic, exc)
         return None
@@ -121,6 +139,7 @@ def handle_message(topic, payload):
     event_id = services.event_uuid(bin_.code, boot, seq)
     reply = {"e": seq}
 
+    # Filtra cada tipo de mensagem
     try:
         if kind == "medicao":
             percent, valid = _reading(fields)
@@ -151,6 +170,8 @@ def handle_message(topic, payload):
                 reply.update(ok=1, c=0, r=result.reason)
             log.info("Lixeira %s: fim da coleta -> %s", code, format_payload(reply))
             return Reply(response_topic(code), format_payload(reply))
+
+    # Tratamento de exceção
     except ProtocolError as exc:
         log.warning("Mensagem descartada (%s): %s", topic, exc)
         return None

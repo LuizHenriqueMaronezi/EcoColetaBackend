@@ -1,5 +1,5 @@
-# Cria dados de exemplo para testar a API de leitura (1 lixeira, coletas e alertas).
-# Uso, na raiz do projeto (mesma pasta do manage.py):  python seed_exemplo.py
+# Cria dados de exemplo para testar a API de leitura
+# Uso na raiz do projeto (mesma pasta do manage.py):  python seed_exemplo.py
 import os
 import uuid
 from datetime import timedelta

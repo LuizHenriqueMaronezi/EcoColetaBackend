@@ -81,8 +81,7 @@ WSGI_APPLICATION = 'EcoColeta.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-# Banco: Neon (PostgreSQL) via DATABASE_URL no .env. Sem DATABASE_URL, usa SQLite local
-# (útil para desenvolvimento e para os testes automatizados).
+# Banco: Neon (PostgreSQL) via DATABASE_URL no .env
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if DATABASE_URL:
@@ -161,17 +160,15 @@ REST_FRAMEWORK = {
 LOGIN_REDIRECT_URL = "/api/v1/"
 LOGOUT_REDIRECT_URL = "/api/v1/"
 
-# =============================================
-# MQTT (Mosquitto local) e regras da coleta
-# =============================================
+# MQTT 
 
-MQTT_HOST = os.getenv("MQTT_HOST", "127.0.0.1")
-MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
-MQTT_USER = os.getenv("MQTT_USER", "backend")
-MQTT_PASSWORD = os.getenv("MQTT_PASSWORD", "")
-MQTT_TOPIC_PREFIX = os.getenv("MQTT_TOPIC_PREFIX", "ecocoleta/lixeiras")
+MQTT_HOST = os.getenv("MQTT_HOST")
+MQTT_PORT = int(os.getenv("MQTT_PORT"))
+MQTT_USER = os.getenv("MQTT_USER")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
+MQTT_TOPIC_PREFIX = os.getenv("MQTT_TOPIC_PREFIX")
 
-# Tempo de espera da coleta, em segundos. Deve ser igual ao TEMPO_COLETA do firmware.
+
 COLLECTION_SECONDS = int(os.getenv("COLLECTION_SECONDS", "180"))
-# Ocupação a partir da qual a lixeira é considerada cheia.
+
 FULL_THRESHOLD = int(os.getenv("FULL_THRESHOLD", "90"))

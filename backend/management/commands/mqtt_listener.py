@@ -7,7 +7,6 @@ Uso (ao lado do runserver, em outro terminal):
 
 import logging
 import threading
-import time
 
 import paho.mqtt.client as mqtt
 from django.conf import settings
@@ -23,24 +22,31 @@ EXPIRE_INTERVAL = 30
 
 
 class Command(BaseCommand):
-    help = "Escuta o broker MQTT (Mosquitto) e processa as mensagens das lixeiras."
 
     def handle(self, *args, **options):
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+
+        # Define o cliente 
         client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
             client_id="ecocoleta-backend",
             clean_session=True,
         )
+
+
         if settings.MQTT_USER:
             client.username_pw_set(settings.MQTT_USER, settings.MQTT_PASSWORD)
         client.reconnect_delay_set(min_delay=1, max_delay=30)
 
+
+        # Define as funções para quando se conectar, desconectar e receber mensagem
         def on_connect(client, userdata, flags, reason_code, properties):
             if reason_code.is_failure:
                 log.error("Falha ao conectar no broker: %s", reason_code)
                 return
+
+            # Cria uma variável para o tópico e se inscreve depois
             topic = mqtt_protocol.subscription_topic()
             client.subscribe(topic, qos=1)
             log.info("Conectado a %s:%s, escutando %s", settings.MQTT_HOST, settings.MQTT_PORT, topic)
@@ -58,6 +64,7 @@ class Command(BaseCommand):
             if reply is not None:
                 client.publish(reply.topic, reply.payload, qos=0)
 
+        # Usa esses funções no momento em que os eventos acontecem com o cliente registrado anteriormente
         client.on_connect = on_connect
         client.on_disconnect = on_disconnect
         client.on_message = on_message
@@ -77,13 +84,9 @@ class Command(BaseCommand):
         threading.Thread(target=expire_loop, daemon=True).start()
 
         log.info("Conectando ao broker %s:%s...", settings.MQTT_HOST, settings.MQTT_PORT)
-        while True:
-            try:
-                client.connect(settings.MQTT_HOST, settings.MQTT_PORT, keepalive=30)
-                break
-            except OSError as exc:
-                log.error("Broker indisponível (%s). Nova tentativa em 5 s.", exc)
-                time.sleep(5)
+
+        # Depois de definir tudo, fica em loop tentando conectar
+        client.connect(settings.MQTT_HOST, settings.MQTT_PORT, keepalive=30)
 
         try:
             client.loop_forever(retry_first_connection=True)
